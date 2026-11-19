@@ -17,8 +17,8 @@ export async function POST(request: Request) {
     const userId = await requireUser();
     const parsed = SaveSchema.safeParse(await readJson(request));
     if (!parsed.success) throw new RecipeError(400, 'INVALID_RECIPE', 'Review the recipe fields: a title, at least one ingredient, and one instruction are required. Keep the source between 40 and 6,000 characters.');
-    const { id, recipe, sourceText } = parsed.data;
-    if (!await saveRecipe(userId, id, recipe, sourceText)) throw new RecipeError(404, 'NOT_FOUND', 'That recipe is not available in your cookbook.');
+    const { id, recipe, sourceText, sourceVideo } = parsed.data;
+    if (!await saveRecipe(userId, id, recipe, sourceText, sourceVideo || null)) throw new RecipeError(404, 'NOT_FOUND', 'That recipe is not available in your cookbook.');
     return json({ id }, 200);
   });
 }

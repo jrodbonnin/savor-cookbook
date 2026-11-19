@@ -13,7 +13,8 @@
     "test:recipes": "node --experimental-strip-types --test tests/recipes-schema.test.mjs",
     "stripe:portal-setup": "node scripts/setup-stripe-portal.mjs",
     "test:billing": "node --test tests/billing.test.mjs",
-    "stripe:listen": "node scripts/stripe-listen.mjs"
+    "stripe:listen": "node scripts/stripe-listen.mjs",
+    "test:videos": "node --experimental-strip-types --test tests/video-import.test.mjs"
   },
   "dependencies": {
     "@neondatabase/auth": "0.6.0-beta",

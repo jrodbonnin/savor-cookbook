@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeVideoUrl } from './video-policy.ts';
 export const MAX_SOURCE_LENGTH = 6000;
 export const SourceSchema = z.string().trim().min(40, 'Paste at least 40 characters of recipe text.').max(MAX_SOURCE_LENGTH);
 export const RecipeSchema = z.object({
@@ -22,10 +23,14 @@ export const ExtractionSchema = z.object({
   reason: z.string().max(250),
   recipe: RecipeSchema.nullable(),
 }).strict();
+export const VideoUrlSchema = z.string().trim().max(2048).refine(value => { try { normalizeVideoUrl(value); return true; } catch { return false; } }, 'Use a full public YouTube, TikTok video, or Instagram Reel link.');
+export const VideoSourceSchema = z.object({ url: VideoUrlSchema, platform: z.enum(['youtube', 'tiktok', 'instagram']), title: z.string().max(140), method: z.enum(['retrieved', 'pasted']), descriptionRetrieved: z.boolean(), transcriptRetrieved: z.boolean(), transcriptKind: z.enum(['creator', 'automatic', 'unavailable']), truncated: z.boolean() }).strict().refine(value => { try { return normalizeVideoUrl(value.url).platform === value.platform; } catch { return false; } });
+export type VideoSource = z.infer<typeof VideoSourceSchema>;
+export const VideoImportSchema = z.object({ url: VideoUrlSchema, requestId: z.uuid(), fallbackText: SourceSchema.optional() }).strict();
 export const ImportSchema = z.object({ text: SourceSchema, requestId: z.uuid() }).strict();
-export const SaveSchema = z.object({ id: z.uuid(), recipe: RecipeSchema, sourceText: SourceSchema }).strict();
+export const SaveSchema = z.object({ id: z.uuid(), recipe: RecipeSchema, sourceText: SourceSchema, sourceVideo: VideoSourceSchema.nullish() }).strict();
 export type RecipeDraft = z.infer<typeof RecipeSchema>;
-export type SavedRecipe = { id: string; recipe: RecipeDraft; sourceText: string; createdAt: string };
+export type SavedRecipe = { id: string; recipe: RecipeDraft; sourceText: string; sourceVideo?: VideoSource | null; createdAt: string };
 export type RecipeSummary = { id: string; title: string; minutes: number | null; createdAt: string };
 
 // Conservatively label numeric estimates even if the model overlooked a flag.
