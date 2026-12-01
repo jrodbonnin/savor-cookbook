@@ -1,14 +1,15 @@
 // Used only by the server import route. No media, scripts, embeds, or external
 // recipe-page links are downloaded/executed. Pure parsers are exported for tests.
 import { normalizeVideoUrl } from './video-policy.ts';
-import { diagnosticContentType, diagnosticPlayability, logYouTubeDiagnostic, type YouTubeDiagnostic } from './youtube-diagnostics.ts';
+import { youtubeMetadata } from './youtube-api.ts';
+import { VideoSourceError } from './video-errors.ts';
+export { VideoSourceError } from './video-errors.ts';
 export type VideoSource = {
   url: string; platform: 'youtube' | 'tiktok' | 'instagram'; title: string; method: 'retrieved' | 'pasted';
   descriptionRetrieved: boolean; transcriptRetrieved: boolean;
   transcriptKind: 'creator' | 'automatic' | 'unavailable';
   truncated: boolean;
 };
-export class VideoSourceError extends Error {}
 
 export function decodeText(value: string) {
   return value.replace(/<[^>]*>/g, ' ').replace(/&#(x[\da-f]+|\d+);/gi, (_, n: string) => {
@@ -16,39 +17,8 @@ export function decodeText(value: string) {
     return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
   }).replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/[ \t]+/g, ' ').trim();
 }
-export function playerResponse(html: string): Record<string, any> | null {
-  const match = /(?:var\s+ytInitialPlayerResponse\s*=|window\["ytInitialPlayerResponse"\]\s*=)\s*/.exec(html);
-  if (!match) return null;
-  const start = match.index + match[0].length;
-  let depth = 0, quoted = false, escaped = false;
-  for (let i = start; i < html.length; i++) {
-    const c = html[i];
-    if (quoted) { if (escaped) escaped = false; else if (c === '\\') escaped = true; else if (c === '"') quoted = false; }
-    else if (c === '"') quoted = true;
-    else if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) { try { return JSON.parse(html.slice(start, i + 1)); } catch { return null; } }
-  }
-  return null;
-}
-export function captionText(raw: string): string {
-  try {
-    const data = JSON.parse(raw);
-    return decodeText((data.events || []).flatMap((event: any) => (event.segs || []).map((seg: any) => typeof seg.utf8 === 'string' ? seg.utf8 : '')).join(' '));
-  } catch {
-    // Both legacy timedtext XML and WebVTT are accepted, never interpreted as HTML.
-    if (!/^\s*(?:<\?xml|<transcript|WEBVTT)/.test(raw)) return '';
-    return decodeText(raw.replace(/^WEBVTT.*$/gm, '').replace(/^\d.*-->.*$/gm, '').replace(/^\d+\s*$/gm, ''));
-  }
-}
-export function safeCaptionUrl(raw: string) {
-  const u = new URL(raw);
-  if (u.protocol !== 'https:' || u.hostname !== 'www.youtube.com' || u.pathname !== '/api/timedtext' || u.port || u.username || u.password) throw new VideoSourceError('The caption address was not safe to retrieve.');
-  u.searchParams.set('fmt', 'json3');
-  return u.href;
-}
-async function boundedText(url: string, maxBytes: number, signal: AbortSignal, fetcher: typeof fetch, observe?: (response: Response) => void) {
+async function boundedText(url: string, maxBytes: number, signal: AbortSignal, fetcher: typeof fetch) {
   const response = await fetcher(url, { redirect: 'manual', signal, cache: 'no-store', headers: { Accept: 'text/html,application/json,text/xml,text/vtt;q=0.9', 'Accept-Language': 'en' } });
-  observe?.(response);
   if (!response.ok || response.status >= 300) { await response.body?.cancel(); throw new VideoSourceError('The platform blocked retrieval or the video is unavailable.'); }
   const type = response.headers.get('content-type') || '';
   if (!/text\/|json|xml/.test(type)) { await response.body?.cancel(); throw new VideoSourceError('The platform did not return readable captions or a description.'); }
@@ -77,10 +47,9 @@ export function assembleSource(video: Omit<VideoSource, 'truncated'>, descriptio
     (transcript ? `${video.transcriptKind === 'automatic' ? 'Automatic' : 'Creator'} subtitles (spoken content):\n${transcript.slice(0, transcriptLimit)}` : 'No spoken transcript retrieved. Do not invent speech or claim to inspect video frames.');
   return { text, video: { ...video, truncated: description.length > descriptionLimit || transcript.length > transcriptLimit } };
 }
-export async function retrieveVideoSource(input: string, fetcher: typeof fetch = fetch, diagnostic: (value: YouTubeDiagnostic) => void = logYouTubeDiagnostic) {
+export async function retrieveVideoSource(input: string, fetcher: typeof fetch = fetch, youtubeApiKey?: string) {
   const normalized = normalizeVideoUrl(input);
   const signal = AbortSignal.timeout(18000);
-  const observation: YouTubeDiagnostic = { httpStatus: null, contentType: 'missing', playerParsed: false, videoDetailsPresent: false, playabilityCategory: 'not_received' };
   let title = '', description = '', transcript = '', transcriptKind: VideoSource['transcriptKind'] = 'unavailable';
   try {
     if (normalized.platform === 'instagram') {
@@ -88,29 +57,12 @@ export async function retrieveVideoSource(input: string, fetcher: typeof fetch =
       // No unauthorised Graph API, cookies, or login-wall bypass is attempted.
       throw new VideoSourceError('Instagram automatic retrieval is unavailable in this version. Paste the creator caption or transcript below; the original Reel link will still be saved.');
     }
-    const html = await boundedText(normalized.url, 2500000, signal, fetcher, normalized.platform === 'youtube' ? response => {
-      observation.httpStatus = response.status;
-      observation.contentType = diagnosticContentType(response.headers.get('content-type'));
-    } : undefined);
     if (normalized.platform === 'youtube') {
-      const player = playerResponse(html);
-      observation.playerParsed = player !== null;
-      observation.videoDetailsPresent = !!player?.videoDetails;
-      observation.playabilityCategory = diagnosticPlayability(player?.playabilityStatus?.status);
-      if (!player?.videoDetails || player.playabilityStatus?.status !== 'OK') throw new VideoSourceError('This YouTube video is unavailable, private, or requires sign-in.');
-      const details = player.videoDetails;
-      if (details.isLiveContent || Number(details.lengthSeconds) > 1800) throw new VideoSourceError('Use a finished cooking video of 30 minutes or less, or paste its transcript.');
-      title = String(details.title || '').slice(0, 140);
-      description = String(details.shortDescription || '').trim();
-      const tracks: any[] = player.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
-      const track = tracks.find(t => t.languageCode?.startsWith('en') && t.kind !== 'asr') || tracks.find(t => t.languageCode?.startsWith('en')) || tracks[0];
-      if (track?.baseUrl) {
-        try {
-          transcript = captionText(await boundedText(safeCaptionUrl(track.baseUrl), 300000, signal, fetcher));
-          if (transcript) transcriptKind = track.kind === 'asr' ? 'automatic' : 'creator';
-        } catch { /* Description may still be useful; explicitly report missing speech. */ }
-      }
+      const metadata = await youtubeMetadata(new URL(normalized.url).searchParams.get('v')!, youtubeApiKey, fetcher, signal);
+      title = metadata.title;
+      description = metadata.description;
     } else {
+      const html = await boundedText(normalized.url, 2500000, signal, fetcher);
       // Public TikTok page state, not oEmbed markup or third-party scraper APIs.
       const state = html.match(/<script[^>]*id=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/);
       if (state) {
@@ -124,9 +76,5 @@ export async function retrieveVideoSource(input: string, fetcher: typeof fetch =
   } catch (error) {
     if (error instanceof VideoSourceError) throw error;
     throw new VideoSourceError('The platform did not provide readable video information in time. Paste its caption or transcript below.');
-  } finally {
-    // One fixed-size event per YouTube attempt, including failures. Logging must
-    // never change the import result. Existing daily quotas bound event volume.
-    if (normalized.platform === 'youtube') { try { diagnostic({ ...observation }); } catch { /* Observability is best effort. */ } }
   }
 }

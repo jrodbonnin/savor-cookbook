@@ -1,3 +1,4 @@
+import 'server-only';
 import { createHash } from 'node:crypto';
 import { database } from '@/lib/recipes/db';
 import { ImportSchema, VideoImportSchema, RecipeSchema, VideoSourceSchema } from '@/lib/recipes/schema';
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
           sourceVideo = VideoSourceSchema.parse({ ...normalizeVideoUrl(videoInput.data.url), title: 'User-provided recipe caption/transcript', method: 'pasted', descriptionRetrieved: false, transcriptRetrieved: false, transcriptKind: 'unavailable', truncated: false });
         } else {
           try {
-            const retrieved = await retrieveVideoSource(videoInput.data.url);
+            const retrieved = await retrieveVideoSource(videoInput.data.url, fetch, process.env.YOUTUBE_API_KEY);
             text = retrieved.text;
             sourceVideo = VideoSourceSchema.parse(retrieved.video);
           } catch (error) {
@@ -63,7 +64,14 @@ export async function POST(request: Request) {
           }
         }
       }
-      const recipe = await extractRecipe(text);
+      let recipe;
+      try { recipe = await extractRecipe(text, sourceVideo?.platform === 'youtube' && sourceVideo.method === 'retrieved'); }
+      catch (error) {
+        if (sourceVideo?.platform === 'youtube' && sourceVideo.method === 'retrieved' && error instanceof RecipeError && error.code === 'NOT_A_RECIPE') {
+          throw new RecipeError(422, 'VIDEO_SOURCE_UNAVAILABLE', 'The YouTube description does not include enough ingredients and cooking instructions. Paste the creator caption or transcript below; your video link will be kept.');
+        }
+        throw error;
+      }
       await sql`UPDATE savor.ai_imports SET status = 'succeeded', recipe = ${JSON.stringify(recipe)}::jsonb, source_text = ${text}, source_video = ${sourceVideo ? JSON.stringify(sourceVideo) : null}::jsonb WHERE id = ${requestId} AND user_id = ${userId}`;
       return json({ recipe, sourceText: text, sourceVideo, cached: false });
     } catch (error) {

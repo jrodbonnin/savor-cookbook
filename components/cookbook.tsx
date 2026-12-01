@@ -115,7 +115,7 @@ export function Cookbook() {
         {importMode === 'video' && <>
           <label className="recipe-label" htmlFor="video-url">Public video link</label>
           <input id="video-url" type="url" required maxLength={2048} value={videoUrl} disabled={!!busy} placeholder="https://www.youtube.com/watch?v=…" onChange={e => { setVideoUrl(e.target.value); setRequestId(null); }}/>
-          <p className="video-help">YouTube videos & Shorts: public descriptions and available subtitles. TikTok: public captions when accessible. Instagram: paste the caption below. No video frames are analyzed or media downloaded.</p>
+          <p className="video-help">YouTube videos & Shorts: public descriptions via the YouTube API; spoken audio and subtitles are not retrieved. TikTok: public captions when accessible. Instagram: paste the caption below. No video frames are analyzed or media downloaded.</p>
           <label className="video-fallback"><input type="checkbox" checked={useFallback} disabled={!!busy} onChange={e => { setUseFallback(e.target.checked); setRequestId(null); }}/> Paste a caption/transcript instead (keep the video link)</label>
         </>}
         {(importMode === 'text' || useFallback) && <>
