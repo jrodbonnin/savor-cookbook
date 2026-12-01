@@ -22,3 +22,32 @@
 .video-mode-switch{display:flex;gap:8px;margin:20px 0}.video-mode-switch button{padding:10px 16px;border:1px solid #dce2d2;border-radius:7px;background:#fffefa;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}.video-mode-switch button[aria-pressed="true"]{background:var(--ink);color:#fffefa}.video-help,.video-source-note p{font-size:12px;line-height:1.8;color:var(--muted);margin:12px 0}.video-fallback{display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.8;margin:18px 0}.video-fallback input{width:17px!important;min-height:17px!important;flex-shrink:0;accent-color:#42604b;margin-top:3px}.video-source-note{padding:16px 20px;background:var(--sage);border-radius:8px;margin:16px 0}.video-source-note a{display:inline-flex;align-items:center;gap:7px;text-decoration:underline;font-size:13px}.video-mode-switch button:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
 
 #video-url{display:block;width:100%;box-sizing:border-box;background:#fffefa;border:1px solid #dce2d2;border-radius:7px;padding:13px 14px;font:400 14px/1.6 Arial,sans-serif;color:var(--ink)}#video-url:focus{outline:3px solid #b6c79c40;border-color:#7a8e62}
+
+/* Public privacy information */
+.privacy-main{width:min(calc(100% - 48px),860px);padding-top:60px;padding-bottom:70px;flex:1}
+.privacy-main h1{font-size:56px;line-height:1.12;letter-spacing:-1.8px;margin:20px 0 14px}
+.privacy-intro{font-size:16px;line-height:1.8;color:var(--muted);max-width:580px}
+.privacy-date{font-size:12px;color:var(--muted);margin:18px 0 28px}
+.privacy-review{background:#fbf0e2;border:1px solid #ead9c2;border-radius:10px;padding:21px 24px;font-size:13px;line-height:1.8;color:#755335}
+.privacy-review p{margin:8px 0 0}
+.privacy-contents{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;background:var(--sage);border-radius:10px;padding:24px;margin:30px 0}
+.privacy-contents a{font-size:13px;line-height:1.6}
+.privacy-main section{padding:24px 0;border-bottom:1px solid #e0e5d8;scroll-margin-top:25px}
+.privacy-main section h2{font-size:27px;line-height:1.3;letter-spacing:-.5px;margin:0 0 16px}
+.privacy-main section p,.privacy-main section li{font-size:14px;line-height:1.9;color:#59645b;margin:12px 0}
+.privacy-main a,.account-footer a,.account-google-note a,.import-privacy a{text-decoration:underline;text-underline-offset:3px}
+.privacy-main a:hover,.account-footer a:hover{color:#42604b}
+.privacy-provider-links{padding-left:20px;margin:16px 0 0}
+.privacy-provider-links li{margin:5px 0!important}
+.footer-links{display:flex;align-items:center;gap:22px;font-size:11px;color:#53634a}
+.footer-links a{display:inline-flex;align-items:center;gap:7px}
+.footer-links a[href="/privacy"]{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:650px){.privacy-main{padding-top:35px;padding-bottom:45px}.privacy-main h1{font-size:42px}.privacy-intro{font-size:14px}.privacy-contents{grid-template-columns:1fr;padding:20px;gap:10px}.privacy-review{padding:18px}.privacy-main section h2{font-size:24px}.footer-links{width:100%;justify-content:center;flex-wrap:wrap;border-top:1px solid #e5e8dd;padding-top:20px}}
+
+
+.account-age{display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.7;margin:0 0 6px;color:var(--ink);cursor:pointer}
+.account-age input{width:18px;height:18px;flex-shrink:0;margin:2px 0 0;accent-color:#42604b}
+.account-age input:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.account-age-note{font-size:11px;line-height:1.7;color:var(--muted);margin:0 0 18px}
+.account-legal{font-size:11px;line-height:1.8;text-align:center;margin:20px 0 0}
+.account-legal a{text-decoration:underline;text-underline-offset:3px}

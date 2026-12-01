@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowUpRight, LoaderCircle, Eye, EyeOff } from 'lucide-react';
 import { authClient } from '@/lib/auth/client';
 import { googleSignInOptions } from '@/lib/auth/google';
+import { ADULT_ATTESTATION_MESSAGE, adultAttestationOptions } from '@/lib/auth/age';
 
 export function AuthForm({ mode, googleEnabled, googleError }: {
   mode: 'signup' | 'login';
@@ -18,6 +19,7 @@ export function AuthForm({ mode, googleEnabled, googleError }: {
   const [verify, setVerify] = useState(false);
   const [email, setEmail] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
 
   useEffect(() => {
     function resetGoogleLoading(event: PageTransitionEvent) {
@@ -42,12 +44,13 @@ export function AuthForm({ mode, googleEnabled, googleError }: {
         if (signup) window.location.replace('/login?verified=1');
         return;
       }
+      if (signup && !adultConfirmed) { setError(ADULT_ATTESTATION_MESSAGE); return; }
       const password = String(form.get('password') || '');
       if (signup && password !== form.get('confirmPassword')) { setError('Your passwords do not match.'); return; }
       const normalizedEmail = String(form.get('email') || '').trim();
       setEmail(normalizedEmail);
       const result = signup
-        ? await authClient.signUp.email({ name: String(form.get('name') || '').trim(), email: normalizedEmail, password, callbackURL: '/dashboard' })
+        ? await authClient.signUp.email({ name: String(form.get('name') || '').trim(), email: normalizedEmail, password, callbackURL: '/dashboard' }, adultAttestationOptions())
         : await authClient.signIn.email({ email: normalizedEmail, password, rememberMe: true, callbackURL: '/dashboard' });
       if (result.error) {
         if (result.error.code === 'EMAIL_NOT_VERIFIED') {
@@ -70,11 +73,12 @@ export function AuthForm({ mode, googleEnabled, googleError }: {
 
   async function continueWithGoogle() {
     if (busy || googleBusy || !googleEnabled) return;
+    if (!adultConfirmed) { setError(ADULT_ATTESTATION_MESSAGE); return; }
     setGoogleBusy(true);
     setError('');
     setNotice('');
     try {
-      const result = await authClient.signIn.social(googleSignInOptions(mode));
+      const result = await authClient.signIn.social(googleSignInOptions(mode), adultAttestationOptions());
       // The SDK supports Neon's shared-key redirect as well as Google directly.
       if (!result.error && result.data?.redirect && result.data.url) {
         return;
@@ -99,6 +103,11 @@ export function AuthForm({ mode, googleEnabled, googleError }: {
 
   return <><div className="eyebrow">{verify ? 'ONE LAST INGREDIENT' : signup ? 'MAKE YOURSELF AT HOME' : 'A FAMILIAR PLACE'}</div><h2>{verify ? 'Check your inbox.' : signup ? 'Your cookbook starts here.' : 'Welcome back.'}</h2><p className="account-intro">{verify ? `Confirm your email address to finish setting up your account.` : signup ? 'Create an account for your own little corner of Savor.' : 'Log in and settle into your personal cookbook.'}</p>
     {!verify && <>
+      <label className="account-age"><input type="checkbox" checked={adultConfirmed}
+        onChange={(event) => setAdultConfirmed(event.target.checked)} disabled={busy || googleBusy}
+        aria-describedby="adult-attestation-note"/>
+        <span>I confirm that I am 18 years of age or older.</span></label>
+      <p id="adult-attestation-note" className="account-age-note">{signup ? 'Required for email signup and Google sign-in.' : 'Required for Google sign-in, which can also create an account. Password login is unchanged.'} This is a self-declaration; we do not verify your age or collect your date of birth.</p>
       <button type="button" className="button account-google" onClick={continueWithGoogle}
         disabled={!googleEnabled || busy || googleBusy} aria-busy={googleBusy}
         aria-describedby={googleEnabled ? undefined : 'google-unavailable'}>
@@ -111,6 +120,7 @@ export function AuthForm({ mode, googleEnabled, googleError }: {
           </svg>}
         {googleBusy ? 'Opening Google…' : 'Continue with Google'}
       </button>
+      <p className="account-google-note">Google shares your basic profile and email for sign-in. <Link href="/privacy">Privacy Policy</Link></p>
       {!googleEnabled && <p id="google-unavailable" className="account-google-note">Google sign-in is currently unavailable.</p>}
       <div className="account-divider">or use your email</div>
     </>}
@@ -128,6 +138,7 @@ export function AuthForm({ mode, googleEnabled, googleError }: {
       </fieldset>
     </form>
     {verify ? <div className="verification-actions"><button className="account-inline-button" onClick={resend} disabled={busy}>Send a new code</button><Link href="/login">Return to login</Link></div> : <p className="account-switch">{signup ? 'Already have an account?' : 'New to Savor?'} <Link href={signup ? '/login' : '/signup'}>{signup ? 'Log in' : 'Create an account'} <ArrowUpRight size={12}/></Link></p>}
-    <p className="account-footnote">{signup ? 'Your recipes have a home in the making. Accounts are ready; recipe tools are coming next.' : 'You’ll stay signed in on this device until your session expires or you log out.'}</p>
+    <p className="account-legal"><Link href="/terms">Terms of Service</Link> · <Link href="/privacy">Privacy Policy</Link></p>
+    <p className="account-footnote">{signup ? 'Savor is a college SaaS project for adults aged 18 and older.' : 'You’ll stay signed in on this device until your session expires or you log out.'}</p>
   </>;
 }

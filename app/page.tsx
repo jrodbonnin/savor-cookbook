@@ -1,4 +1,5 @@
 import { BillingPanel } from '@/components/billing-panel';
+import Link from 'next/link';
 import { ArrowUpRight, ArrowRight, BookOpen, Check, ChefHat, Clock3, Heart, Instagram, Leaf, Link2, ListChecks, Play, Plus, ShoppingBasket, Sparkles, Utensils } from 'lucide-react';
 
 const food = 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1100&q=85';
@@ -28,6 +29,6 @@ export default function Home() {
       <section className="section container pricing-section" id="pricing"><div className="eyebrow">YOUR NEXT CHAPTER</div><div className="section-heading"><h2>A little more room to <em>savor.</em></h2></div><BillingPanel/></section>
       <section className="closing container"><ChefHat size={30} strokeWidth={1.3}/><h2>Save the recipe. <em>Savor the moment.</em></h2><a href="#home">Back to the top <ArrowUpRight size={16}/></a></section>
     </main>
-    <footer className="container footer"><div><Logo/><span>A little order. A lot of flavor.</span></div><p>Created by <strong>José Andrés Rodríguez Bonnin</strong><span>College SaaS project · 2026</span></p><a href="#how-it-works">Made with a plan <Leaf size={14}/></a></footer>
+    <footer className="container footer"><div><Logo/><span>A little order. A lot of flavor.</span></div><p>Created by <strong>José Andrés Rodríguez Bonnin</strong><span>College SaaS project · 2026</span></p><nav className="footer-links" aria-label="Footer links"><Link href="/privacy">Privacy Policy</Link><Link href="/terms">Terms of Service</Link><a href="#how-it-works">Made with a plan <Leaf size={14}/></a></nav></footer>
   </>;
 }

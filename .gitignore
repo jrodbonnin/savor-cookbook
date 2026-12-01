@@ -15,3 +15,9 @@ coverage/
 *.key
 .aws/
 .vercel
+
+# Private publication and data-request reviews
+/docs/publication-review.md
+/docs/privacy-requests.md
+/docs/public-document-cleanup-proposal.md
+/docs/predeployment-test-report.md

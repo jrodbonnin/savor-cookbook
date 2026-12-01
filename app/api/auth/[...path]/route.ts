@@ -1,5 +1,6 @@
 import { getAuth } from '@/lib/auth/server';
 import { googleAuthEnabled, isGoogleSignInRequest } from '@/lib/auth/google';
+import { adultAttestationError } from '@/lib/auth/age';
 import type { NextRequest } from 'next/server';
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ path: string[] }> };
@@ -27,6 +28,8 @@ export async function POST(request: NextRequest, context: Context) {
   if (!path.every((segment) => authSegment.test(segment)) || endpoint === 'callback/google') {
     return new Response(null, { status: 404 });
   }
+  const ageError = adultAttestationError(endpoint, request.headers);
+  if (ageError) return ageError;
   if (endpoint === 'sign-in/social') {
     if (!googleAuthEnabled(process.env.SAVOR_GOOGLE_AUTH_ENABLED)) {
       return Response.json({ code: 'SOCIAL_SIGN_IN_DISABLED', message: 'Google sign-in is unavailable.' }, { status: 403 });

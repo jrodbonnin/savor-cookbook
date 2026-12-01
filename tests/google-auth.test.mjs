@@ -35,6 +35,7 @@ test('the app proxy only accepts the Google authorization-code flow with fixed c
     { ...options, errorCallbackURL: '//other.example' },
     { ...options, newUserCallbackURL: '//other.example' },
     { ...options, idToken: { token: 'untrusted' } },
+    { ...options, scopes: ['https://www.googleapis.com/auth/drive.readonly'] },
     { ...options, disableRedirect: true },
     { ...options, additionalParams: { prompt: 'none' } },
     { ...options, additionalParams: { prompt: 'select_account', redirect_uri: 'https://other.example' } },
@@ -52,3 +53,25 @@ test('OAuth errors display fixed copy without reflecting provider data', () => {
   assert.doesNotMatch(googleAuthError('failed', 'private provider detail'), /private provider detail/);
 });
 
+
+// These gates run in the same-origin auth route before the Neon handler.
+const { ADULT_ATTESTATION_HEADER, adultAttestationError, adultAttestationOptions } = await import('../lib/auth/age.ts');
+
+test('email signup and both Google entry points require explicit adult self-attestation', async () => {
+  for (const endpoint of ['sign-up/email', 'sign-in/social']) {
+    for (const value of [undefined, '', 'true', 'false', '17', '18', '18-or-older, false']) {
+      const headers = new Headers(value === undefined ? {} : { [ADULT_ATTESTATION_HEADER]: value });
+      const response = adultAttestationError(endpoint, headers);
+      assert.equal(response.status, 400);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal((await response.json()).code, 'ADULT_ATTESTATION_REQUIRED');
+    }
+    assert.equal(adultAttestationError(endpoint, new Headers(adultAttestationOptions().headers)), null);
+  }
+});
+
+test('adult gate preserves existing password login, OTP, session restoration, and logout', () => {
+  for (const endpoint of ['sign-in/email', 'email-otp/verify-email', 'get-session', 'sign-out']) {
+    assert.equal(adultAttestationError(endpoint, new Headers()), null);
+  }
+});
